@@ -7,7 +7,7 @@ app can be installed, versioned, disabled and rolled back as a single unit.
 
 ## What it is
 
-- **Frappe v16 app** `app_name="hospitality_custom"`, `app_title="Hospitality Custom"`, `__version__="0.1.0"`, `app_license="mit"`, `app_publisher="Vaibhav Hirgond"`, `app_description="Quantumberg branding and integrations for Kamra PMS"`, `app_email="vaibhavhirgond2004@gmail.com"`, repo `https://github.com/VaibhavHirgond/Hospitality-Custom-app` (`--branch version-16`), `required_apps=[]`, `requires-python=">=3.10"`, `frappe=">=16.0.0-dev,<17.0.0"`. No `app_logo_url`. `modules.txt` `Hospitality Custom`. 
+- **Frappe v16 app** `app_name="hospitality_custom"`, `app_title="Hospitality Custom"`, `__version__="0.1.0"`, `app_license="mit"`, `app_publisher="Vaibhav Hirgond"`, `app_description="Quantumberg branding and integrations for Kamra PMS"`, `app_email="vaibhavhirgond2004@gmail.com"`, repo `https://github.com/VaibhavHirgond/Hospitality-Custom-app` (`--branch version-16`), `required_apps=[]`, `requires-python=">=3.10"`, `frappe=">=16.0.0-dev,<17.0.0"`. No `app_logo_url`. `modules.txt` `Hospitality Custom`.
 - **Does not change Kamra.** It never edits `apps/kamra`, never patches or re-serves Kamra's compiled frontend (`kamra/public/frontend`, `index-*.js`); `apps/kamra` updates are only `git pull upstream main --ff-only`. Everything lives in `apps/hospitality_custom`; `apps/demo_hospitality` and `apps/custom_login` are separate optional apps.
 - **Use it on a Kamra site** to rebrand Kamra to Quantumberg and serve Kamra staff **and** guest/public pages under `/qdynamics-hospitality`, while every existing `/kamra/...` URL keeps working with no redirect. Switchable, safe-fallback, disableable as one unit.
 
@@ -25,7 +25,7 @@ Frappe bench app order (install order; Kamra merge order matters):
 | 6 | **`demo_hospitality`** | optional | Demo landing `/` + `/demo-login` + six demo accounts; `required_apps=["kamra","hospitality_custom"]`. `apps/demo_hospitality`. **Only disposable demo sites.** Never edited by this app. |
 | — | **ERPNext** | **not required** | `required_apps=[]`. |
 
-**Minimal:** `frappe → payments → kamra → hospitality_custom`. **+ branded login:** `+ custom_login`. **+ demo:** `+ demo_hospitality`. List in site `apps.txt`. 
+**Minimal:** `frappe → payments → kamra → hospitality_custom`. **+ branded login:** `+ custom_login`. **+ demo:** `+ demo_hospitality`. List in site `apps.txt`.
 
 ```bash
 bench get-app https://github.com/frappe/payments --branch version-16
@@ -40,13 +40,13 @@ bench --site erpnext.localhost clear-cache
 bench --site erpnext.localhost clear-website-cache
 bench restart --web                                             # or matching supervisor; or Ctrl+C + bench start
 ```
-See `DEPLOYMENT.md`. (`bench build`/`migrate`/`install-app` documented; not run in our verification.) 
+See `DEPLOYMENT.md`. (`bench build`/`migrate`/`install-app` documented; not run in our verification.)
 
 ## Where it is used / how it is used
 
-- Open `/qdynamics-hospitality` (staff; login→`/login?redirect-to=/qdynamics-hospitality`); `/qdynamics-hospitality/<path>`; old `/kamra`/`/kamra/<path>`; `/desk/kamra`→`/qdynamics...`; `/desk/kamra-test` untouched. 
-- **Guest** `/qdynamics-hospitality/book...`, `/stay...`, `/checkin...`, `/hk`, `/update-password`, plus `/kamra/...` originals (no redirect); `hospitality_guest_alias`. 
-- **Quantumberg branding** on Kamra + `/login`. **Kill switches**. **`hospitality_custom.compat.report`**. **`scripts/verify_deployment.sh`**. **`scripts/update_kamra.sh`**. Read-only `get_desk_theme`. 
+- Open `/qdynamics-hospitality` (staff; login→`/login?redirect-to=/qdynamics-hospitality`); `/qdynamics-hospitality/<path>`; old `/kamra`/`/kamra/<path>`; `/desk/kamra`→`/qdynamics...`; `/desk/kamra-test` untouched.
+- **Guest** `/qdynamics-hospitality/book...`, `/stay...`, `/checkin...`, `/hk`, `/update-password`, plus `/kamra/...` originals (no redirect); `hospitality_guest_alias`.
+- **Quantumberg branding** on Kamra + `/login`. **Kill switches**. **`hospitality_custom.compat.report`**. **`scripts/verify_deployment.sh`**. **`scripts/update_kamra.sh`**. Read-only `get_desk_theme`.
 - Set switches via `bench --site <site> set-config` (`frappe/installer.py`); clear caches + restart.
 
 ## How the three apps connect
