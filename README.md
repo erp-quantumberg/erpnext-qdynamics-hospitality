@@ -5,6 +5,50 @@ in `apps/hospitality_custom`; `apps/kamra` is never modified, so upstream Kamra
 updates arrive with a plain `git pull` and never conflict with this work. The
 app can be installed, versioned, disabled and rolled back as a single unit.
 
+## What it is
+
+- **Frappe v16 app** `app_name="hospitality_custom"`, `app_title="Hospitality Custom"`, `__version__="0.1.0"`, `app_license="mit"`, `app_publisher="Vaibhav Hirgond"`, `app_description="Quantumberg branding and integrations for Kamra PMS"`, `app_email="vaibhavhirgond2004@gmail.com"`, repo `https://github.com/VaibhavHirgond/Hospitality-Custom-app` (`--branch version-16`), `required_apps=[]`, `requires-python=">=3.10"`, `frappe=">=16.0.0-dev,<17.0.0"`. No `app_logo_url`. `modules.txt` `Hospitality Custom`. 
+- **Does not change Kamra.** It never edits `apps/kamra`, never patches or re-serves Kamra's compiled frontend (`kamra/public/frontend`, `index-*.js`); `apps/kamra` updates are only `git pull upstream main --ff-only`. Everything lives in `apps/hospitality_custom`; `apps/demo_hospitality` and `apps/custom_login` are separate optional apps.
+- **Use it on a Kamra site** to rebrand Kamra to Quantumberg and serve Kamra staff **and** guest/public pages under `/qdynamics-hospitality`, while every existing `/kamra/...` URL keeps working with no redirect. Switchable, safe-fallback, disableable as one unit.
+
+## Apps to install (which all apps needs to install)
+
+Frappe bench app order (install order; Kamra merge order matters):
+
+| Order | App | Required? | Role |
+| --- | --- | --- | --- |
+| 1 | **`frappe`** | always | Frappe v16 framework (`>=16.0.0-dev,<17.0.0`); bench `apps/frappe`. |
+| 2 | **`payments`** | **required by Kamra** | Kamra declares `required_apps=["payments"]`; payments for booking/folios. `hospitality_custom` itself does NOT require it. Install first. `apps/payments`. |
+| 3 | **`kamra`** | **required** | Kamra PMS v2.8.4, `>=2.8.3,<3.0.0`, major 2; `apps/kamra`; `before_install` refuses if Kamra not installed; structural probes need `kamra/www/kamra.py`, `kamra/hooks.py`, `kamra/public/frontend/index.html`, `/kamra/<path:app_path>`, `#root`, `<script type=module>`. **Never edit; never rebuild Kamra.** |
+| 4 | **`hospitality_custom`** | **this app** | `apps/hospitality_custom`. |
+| 5 | **`custom_login`** | optional | Branded `/login`, WhatsApp OTP, `redirect-to`, desk theme. `apps/custom_login`. Without it alias/login-redirect still work but `/login` is unbranded. Never edited. |
+| 6 | **`demo_hospitality`** | optional | Demo landing `/` + `/demo-login` + six demo accounts; `required_apps=["kamra","hospitality_custom"]`. `apps/demo_hospitality`. **Only disposable demo sites.** Never edited by this app. |
+| — | **ERPNext** | **not required** | `required_apps=[]`. |
+
+**Minimal:** `frappe → payments → kamra → hospitality_custom`. **+ branded login:** `+ custom_login`. **+ demo:** `+ demo_hospitality`. List in site `apps.txt`. 
+
+```bash
+bench get-app https://github.com/frappe/payments --branch version-16
+bench get-app https://github.com/kamrapms/kamra --branch v2.8.4
+bench get-app https://github.com/VaibhavHirgond/Hospitality-Custom-app --branch version-16
+bench --site erpnext.localhost install-app payments
+bench --site erpnext.localhost install-app kamra
+bench --site erpnext.localhost install-app hospitality_custom
+bench --site erpnext.localhost install-app custom_login        # optional
+bench build --app hospitality_custom                            # this app only; never bench build Kamra
+bench --site erpnext.localhost clear-cache
+bench --site erpnext.localhost clear-website-cache
+bench restart --web                                             # or matching supervisor; or Ctrl+C + bench start
+```
+See `DEPLOYMENT.md`. (`bench build`/`migrate`/`install-app` documented; not run in our verification.) 
+
+## Where it is used / how it is used
+
+- Open `/qdynamics-hospitality` (staff; login→`/login?redirect-to=/qdynamics-hospitality`); `/qdynamics-hospitality/<path>`; old `/kamra`/`/kamra/<path>`; `/desk/kamra`→`/qdynamics...`; `/desk/kamra-test` untouched. 
+- **Guest** `/qdynamics-hospitality/book...`, `/stay...`, `/checkin...`, `/hk`, `/update-password`, plus `/kamra/...` originals (no redirect); `hospitality_guest_alias`. 
+- **Quantumberg branding** on Kamra + `/login`. **Kill switches**. **`hospitality_custom.compat.report`**. **`scripts/verify_deployment.sh`**. **`scripts/update_kamra.sh`**. Read-only `get_desk_theme`. 
+- Set switches via `bench --site <site> set-config` (`frappe/installer.py`); clear caches + restart.
+
 ## How the three apps connect
 
 | App | Role | Lives in |
@@ -114,7 +158,7 @@ checking out a previous tag.
   `0`, `"0"`, `false`, `"false"`, `""`, `None`, `"no"`, `"off"` (case
   insensitive) mean off; anything else means on.
   - File: `hospitality_custom/desk_integration.py` (`config_off`).
-- A `boot_session` flag makes the Desk script respect both switches.
+- A `boot_session` flag makes the Desk script respect the switches: `hospitality_custom_disabled`, `hospitality_url_alias_enabled`, `hospitality_guest_alias_enabled`.
   - File: `hospitality_custom/boot.py`.
 - **Compatibility policy** for Kamra `>=2.8.3,<3.0.0`, highest tested
   `TESTED_KAMRA_VERSION=2.8.4`, minimum `MINIMUM_KAMRA_VERSION=2.8.3`; Kamra
@@ -198,10 +242,10 @@ checking out a previous tag.
 | Hook | Function | Purpose |
 | --- | --- | --- |
 | `before_install` | `hospitality_custom.install.before_install` | Refuses install when Kamra is not installed on the site. UNTESTED. |
-| `boot_session` | `hospitality_custom.boot.boot_session` | Sets `hospitality_custom_disabled` and `hospitality_url_alias_enabled` on the Desk boot info. |
-| `before_request` | `serve_kamra_at_desk` | Redirects `/desk/kamra`, `/qdynamics-hospitality` and `/kamra/login` as needed; falls back to `/kamra` when the alias is off. |
+| `boot_session` | `hospitality_custom.boot.boot_session` | Sets `hospitality_custom_disabled`, `hospitality_url_alias_enabled`, `hospitality_guest_alias_enabled`. |
+| `before_request` | `serve_kamra_at_desk` | Redirects `/desk/kamra`, `/qdynamics-hospitality`; serves guest under `/qdynamics...` when `hospitality_guest_alias` on; `/kamra` unchanged; falls back to `/kamra`; `/kamra/login`. |
 | `before_request` | `redirect_kamra_login_to_frappe` | Redirects `/kamra/login` and `/qdynamics-hospitality/login` to `/login?redirect-to=...`. |
-| `after_request` | `add_kamra_assets` | Injects versioned CSS, favicons, `kamra-brand.js`, `url-alias.js`, icon cleanup and desk-theme-sync into Kamra and login pages. |
+| `after_request` | `add_kamra_assets` | Injects versioned CSS, favicons, `kamra-brand.js`, `url-alias.js`, icon cleanup, desk-theme-sync; `_apply_guest_seo` guest canonical/SEO; safe original-on-error. |
 | `app_include_js` | `desk-nav-redirect.js` | Relabels and retargets the Desk Kamra tile. |
 | API | `hospitality_custom.api.get_desk_theme` | Whitelisted endpoint returning the logged-in user's `desk_theme` for desk-theme-sync. |
 
@@ -215,6 +259,9 @@ checking out a previous tag.
 | `hospitality_custom/hooks.py` | App metadata, `website_route_rules`, `before_request`, `after_request`, `boot_session`, `app_include_js`. |
 | `hospitality_custom/install.py` | `before_install` guard requiring Kamra on the site. |
 | `hospitality_custom/api.py` | Whitelisted `get_desk_theme` endpoint. |
+| `hospitality_custom/compat.py` | Kamra compatibility policy + `report`. |
+| `hospitality_custom/patches.txt` | App patches. |
+| `hospitality_custom/modules.txt` | `Hospitality Custom`. |
 | `hospitality_custom/public/css/theme.css` | Gradient theme, wordmark and tile CSS variables; `responsive.css` is empty. |
 | `hospitality_custom/public/css/login.css` | Login page branding only. |
 | `hospitality_custom/public/css/responsive.css` | Intentionally empty. |
@@ -225,12 +272,19 @@ checking out a previous tag.
 | `hospitality_custom/public/js/kamra-icon-cleanup.js` | Favicon cleanup (external, versioned). |
 | `hospitality_custom/public/js/url-alias.js` | Client URL alias translator. |
 | `hospitality_custom/tests/test_desk_integration.py` | Python unit tests (no database). |
+| `hospitality_custom/tests/test_compat.py` | Compatibility policy tests. |
+| `hospitality_custom/tests/test_guest_alias.py` | Guest-alias tests. |
 | `hospitality_custom/tests/node/test_url_alias.js` | Node tests for the translator (assert only). |
+| `hospitality_custom/tests/node/test_url_alias_safety.js` | Mount safety. |
+| `hospitality_custom/tests/node/test_url_alias_guest.js` | Guest mapping. |
+| `hospitality_custom/tests/node/test_url_alias_guest_jsdom.js` | Guest jsdom. |
+| `hospitality_custom/tests/node/test_url_alias_guest_e2e.js` | Guest react-router e2e. |
 | `hospitality_custom/tests/node/test_url_alias_e2e.js` | End-to-end test with real react-router-dom (jsdom, if installed). UNTESTED without jsdom. |
 | `hospitality_custom/tests/node/test_desk_theme_sync.js` | Node tests for desk-theme-sync. |
 | `hospitality_custom/tests/node/test_favicon_cleanup.js` | Node tests for favicon cleanup. |
 | `hospitality_custom/tests/node/test_name_replacement.js` | Node tests for name replacement. |
-| `scripts/verify_deployment.sh` | Bash and curl deployment verification. |
+| `scripts/verify_deployment.sh` | Bash + curl deployment verification. |
+| `scripts/update_kamra.sh` | Safe Kamra upstream update helper. |
 | `README.md` | This file. |
 | `DEPLOYMENT.md` | Deployment procedure. |
 | `pyproject.toml` | Packaging metadata. |
@@ -338,7 +392,7 @@ and `FAIL` are printed; `--dry-run` prints every step without writes or pull.
 3. If `apps/kamra/kamra/patches.txt` changed, run `bench --site <site> migrate`; pending patches are those listed in that file whose patch name has no `Patch Log` row with `skipped=0`. Use `bench --site <site> execute frappe.modules.patch_handler.get_all_patches` for a read-only list, inspect `Patch Log`, or rely on `migrate` to report and apply pending patches. Kamra `patches.txt` `[pre_model_sync]` entries run before schema sync; `[post_model_sync]` after. **migrate needed** is printed by the helper; no automatic migration is run. Otherwise it prints **no new patches**.
 4. Restart bench so Python hooks reload: development `Ctrl+C` then `bench start`; production `bench restart --web`, `--supervisor`, or `--systemd` matching the supervisor. No restart is run by the helper.
 5. `bench --site <site> clear-cache` and `clear-website-cache`.
-6. `bench --site <site> execute hospitality_custom.compat.report`; require mode `supported` or `provisional`, inspect every probe, and confirm both switches.
+6. `bench --site <site> execute hospitality_custom.compat.report`; require mode `supported` or `provisional`, inspect every probe, and confirm `disable_hospitality_branding`, `hospitality_url_alias`, `hospitality_guest_alias`, `alias_enabled`, `guest_alias_enabled`.
 7. `scripts/verify_deployment.sh <base-url>`; hard reload with cache disabled.
 8. Re-run all unit/Node tests and the audit. Update `TESTED_KAMRA_VERSION` only after verification; `MINIMUM_KAMRA_VERSION` stays `2.8.3`; update the Approved versions table; `test_versions_table_matches_constant` enforces it. **Never run a plain `bench build` for Kamra; upstream ships prebuilt frontend.** This app does not need a Kamra asset rebuild.
 
@@ -361,7 +415,12 @@ NODE_PATH=/home/vaibhav/tools/node_modules node test_url_alias_e2e.js
 node test_desk_theme_sync.js
 node test_favicon_cleanup.js
 node test_name_replacement.js
+NODE_PATH=/home/vaibhav/tools/node_modules node test_url_alias_guest.js
+NODE_PATH=/home/vaibhav/tools/node_modules node test_url_alias_guest_jsdom.js
+NODE_PATH=/home/vaibhav/tools/node_modules node test_url_alias_guest_e2e.js
 ```
+
+All Python `test_*.py`; guest `test_guest_alias.py`. `py_compile`, `node --check`, `bash -n`, `postcss.parse`, forbidden scan. `python -m unittest discover -s apps/hospitality_custom/hospitality_custom/tests -p 'test_*.py'`.
 
 Deployment verification:
 
